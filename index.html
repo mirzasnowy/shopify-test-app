@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shopify Test App (bug bounty test harness)</title>
+<script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
+<style>
+  body { font-family: sans-serif; margin: 2em; }
+  #log { background: #f4f4f4; border: 1px solid #ccc; padding: 1em; white-space: pre-wrap; word-break: break-word; min-height: 200px; }
+</style>
+</head>
+<body>
+<h1>Shopify Test App</h1>
+<p>Test harness for authorized bug bounty research on the owner's own Shopify dev stores. No real functionality, no secrets.</p>
+<p>shop: <code id="shop">(none)</code></p>
+<p>host: <code id="host">(none)</code></p>
+<p>App Bridge status: <code id="status">not initialized</code></p>
+<button id="sendBtn">Send test message to parent</button>
+<h2>Incoming postMessage log (newest first)</h2>
+<pre id="log"></pre>
+
+<script>
+  var params = new URLSearchParams(window.location.search);
+  var shop = params.get('shop') || '';
+  var host = params.get('host') || '';
+  document.getElementById('shop').textContent = shop || '(none)';
+  document.getElementById('host').textContent = host || '(none)';
+
+  var logEl = document.getElementById('log');
+  function logLine(text) {
+    var ts = new Date().toISOString();
+    logEl.textContent = '[' + ts + '] ' + text + '\n' + logEl.textContent;
+  }
+
+  // Log every incoming postMessage: origin, type, data.
+  window.addEventListener('message', function (event) {
+    var data;
+    try { data = JSON.stringify(event.data); } catch (e) { data = String(event.data); }
+    var type = (event.data && typeof event.data === 'object') ? (event.data.type || event.data.message || '(no type)') : typeof event.data;
+    logLine('INCOMING origin=' + event.origin + ' type=' + type + ' data=' + data);
+  });
+
+  // Create an App Bridge app instance with the PUBLIC client_id (public API key by design).
+  var statusEl = document.getElementById('status');
+  try {
+    var bridge = window['app-bridge'];
+    if (!bridge || !bridge.createApp) {
+      statusEl.textContent = 'App Bridge CDN did not load (window["app-bridge"] missing)';
+      logLine('App Bridge CDN not available');
+    } else if (!host) {
+      statusEl.textContent = 'No host param in URL, app not created';
+      logLine('No host param, skipping createApp');
+    } else {
+      var app = bridge.createApp({ apiKey: '848d78fbe9988195f8492239b4ad5964', host: host });
+      statusEl.textContent = 'created (apiKey public, host=' + host + ')';
+      logLine('App Bridge app created for shop=' + shop);
+    }
+  } catch (e) {
+    statusEl.textContent = 'createApp failed: ' + e.message;
+    logLine('createApp error: ' + e.message);
+  }
+
+  // Harmless test message to the parent window.
+  document.getElementById('sendBtn').addEventListener('click', function () {
+    var msg = { type: 'test-ping', source: 'shopify-test-app', text: 'hello from test app' };
+    window.parent.postMessage(msg, '*');
+    logLine('SENT to parent: ' + JSON.stringify(msg));
+  });
+</script>
+</body>
+</html>
