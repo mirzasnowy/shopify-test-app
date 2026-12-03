@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Foreign-origin postMessage test (bug bounty test harness)</title>
+<style>
+  body { font-family: sans-serif; margin: 2em; }
+  #log { background: #f4f4f4; border: 1px solid #ccc; padding: 1em; white-space: pre-wrap; word-break: break-word; min-height: 200px; }
+</style>
+</head>
+<body>
+<h1>Foreign-origin postMessage test</h1>
+<p>Test harness for authorized bug bounty research on the owner's own Shopify dev stores. This page opens the owner's own store admin in a new window and sends only HARMLESS test payloads (plain text and navigation to the store's own home URL). No javascript: or data: URLs, no credential access, no exploit payloads.</p>
+<p>Target: <code id="target">https://admin.shopify.com/store/bounty-test-store-mi17llsr</code></p>
+<p>Target window status: <code id="winStatus">not opened yet</code></p>
+<h2>Messages sent (newest first)</h2>
+<pre id="log"></pre>
+
+<script>
+  var TARGET_URL = 'https://admin.shopify.com/store/bounty-test-store-mi17llsr';
+  var TARGET_ORIGIN = 'https://admin.shopify.com';
+  var STORE_HOME = 'https://bounty-test-store-mi17llsr.myshopify.com/';
+
+  var logEl = document.getElementById('log');
+  var winStatusEl = document.getElementById('winStatus');
+  function logLine(text) {
+    var ts = new Date().toISOString();
+    logEl.textContent = '[' + ts + '] ' + text + '\n' + logEl.textContent;
+  }
+
+  // Harmless test payloads only: plain text and navigation to the store's OWN home URL.
+  var PAYLOADS = [
+    { label: 'plain text ping', message: 'test-ping from sender page', targetOrigin: '*' },
+    { label: 'App Bridge-style test message', message: { type: 'test-ping', source: 'shopify-test-app-sender', text: 'hello from sender page' }, targetOrigin: TARGET_ORIGIN },
+    { label: 'setWindowLocation-style (own store home URL only)', message: { message: 'Shopify.API.setWindowLocation', data: STORE_HOME }, targetOrigin: TARGET_ORIGIN },
+    { label: 'App Bridge redirect-style (own store home URL only)', message: { type: 'APP::NAVIGATION::REDIRECT_TO', payload: { url: STORE_HOME } }, targetOrigin: TARGET_ORIGIN }
+  ];
+
+  var targetWin = null;
+
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      targetWin = window.open(TARGET_URL, '_blank');
+      if (!targetWin) {
+        winStatusEl.textContent = 'BLOCKED (popup blocked by browser)';
+        logLine('window.open returned null - popup blocked, no messages sent');
+        return;
+      }
+      winStatusEl.textContent = 'opened';
+      logLine('Opened target window: ' + TARGET_URL);
+      // Send one payload every 1.5 seconds so each can be observed separately.
+      PAYLOADS.forEach(function (p, i) {
+        setTimeout(function () {
+          var data;
+          try { data = JSON.stringify(p.message); } catch (e) { data = String(p.message); }
+          targetWin.postMessage(p.message, p.targetOrigin);
+          logLine('SENT [' + p.label + '] to ' + p.targetOrigin + ': ' + data);
+        }, 1500 * (i + 1));
+      });
+    }, 2000);
+  });
+</script>
+</body>
+</html>
