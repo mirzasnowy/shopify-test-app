@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Shopify Test App (bug bounty test harness)</title>
+<meta name="shopify-api-key" content="848d78fbe9988195f8492239b4ad5964">
+<meta name="shopify-disabled-features" content="auto-redirect">
 <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
 <style>
   body { font-family: sans-serif; margin: 2em; }
@@ -40,24 +42,21 @@
     logLine('INCOMING origin=' + event.origin + ' type=' + type + ' data=' + data);
   });
 
-  // Create an App Bridge app instance with the PUBLIC client_id (public API key by design).
+  // App Bridge v4: the CDN injects window.shopify (no window['app-bridge'], no createApp).
+  // The API key comes from the <meta name="shopify-api-key"> tag above.
   var statusEl = document.getElementById('status');
   try {
-    var bridge = window['app-bridge'];
-    if (!bridge || !bridge.createApp) {
-      statusEl.textContent = 'App Bridge CDN did not load (window["app-bridge"] missing)';
-      logLine('App Bridge CDN not available');
-    } else if (!host) {
-      statusEl.textContent = 'No host param in URL, app not created';
-      logLine('No host param, skipping createApp');
+    if (typeof window.shopify === 'object' && window.shopify) {
+      var cfgShop = (window.shopify.config && window.shopify.config.shop) || '(unknown)';
+      statusEl.textContent = 'App Bridge v4 loaded (window.shopify present, config.shop=' + cfgShop + ')';
+      logLine('App Bridge v4 loaded, config.shop=' + cfgShop);
     } else {
-      var app = bridge.createApp({ apiKey: '848d78fbe9988195f8492239b4ad5964', host: host });
-      statusEl.textContent = 'created (apiKey public, host=' + host + ')';
-      logLine('App Bridge app created for shop=' + shop);
+      statusEl.textContent = 'App Bridge v4 NOT loaded (window.shopify missing)';
+      logLine('App Bridge v4 not available (window.shopify missing)');
     }
   } catch (e) {
-    statusEl.textContent = 'createApp failed: ' + e.message;
-    logLine('createApp error: ' + e.message);
+    statusEl.textContent = 'App Bridge check failed: ' + e.message;
+    logLine('App Bridge check error: ' + e.message);
   }
 
   // Harmless test message to the parent window.
